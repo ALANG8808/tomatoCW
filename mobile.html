@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<title>SuperTodo</title>
+<link rel="stylesheet" href="mobile.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<!-- ===== APP HEADER ===== -->
+<header class="app-header" id="appHeader">
+  <div class="header-main">
+    <button class="hdr-btn" id="menuBtn"><i class="fas fa-bars"></i></button>
+    <h1 class="header-title" id="headerTitle">收件箱</h1>
+    <div class="header-right">
+      <button class="hdr-btn" id="searchToggleBtn"><i class="fas fa-search"></i></button>
+      <button class="hdr-btn" id="moreMenuBtn"><i class="fas fa-ellipsis-v"></i></button>
+    </div>
+  </div>
+  <div class="header-search" id="headerSearch" style="display:none">
+    <div class="search-bar">
+      <i class="fas fa-search"></i>
+      <input type="text" id="searchInput" placeholder="搜索任务..." autocomplete="off">
+      <button id="searchClearBtn" style="display:none"><i class="fas fa-times"></i></button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== MAIN CONTENT ===== -->
+<main class="main-scroll" id="mainScroll">
+  <!-- Pull to refresh indicator -->
+  <div class="pull-refresh" id="pullRefresh">
+    <i class="fas fa-arrow-down"></i> 下拉刷新
+  </div>
+
+  <!-- Task View -->
+  <div id="taskView">
+    <div id="taskList"></div>
+    <div class="empty-state" id="emptyState" style="display:none">
+      <i class="fas fa-check-circle"></i>
+      <p>没有任务</p>
+      <span>点击 + 添加新任务</span>
+    </div>
+  </div>
+
+  <!-- Calendar View -->
+  <div id="calendarView" style="display:none">
+    <div class="cal-nav">
+      <button class="hdr-btn" id="calPrev"><i class="fas fa-chevron-left"></i></button>
+      <span id="calTitle" class="cal-title"></span>
+      <button class="hdr-btn" id="calNext"><i class="fas fa-chevron-right"></i></button>
+    </div>
+    <div class="m-cal-grid" id="mCalGrid"></div>
+    <div class="cal-task-list" id="calTaskList"></div>
+  </div>
+
+  <!-- Kanban View -->
+  <div id="kanbanView" style="display:none">
+    <div class="m-kanban" id="mKanban"></div>
+  </div>
+
+  <!-- Stats View -->
+  <div id="statsView" style="display:none">
+    <div class="m-stats" id="mStats"></div>
+  </div>
+
+  <!-- Pomodoro View -->
+  <div id="pomodoroView" style="display:none">
+    <div class="m-pomo">
+      <div class="pomo-tabs">
+        <button class="pomo-tab active" data-mode="work">专注</button>
+        <button class="pomo-tab" data-mode="short">短休息</button>
+        <button class="pomo-tab" data-mode="long">长休息</button>
+      </div>
+      <div class="pomo-ring-wrap">
+        <svg class="pomo-ring" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="85" fill="none" stroke="var(--border)" stroke-width="10"/>
+          <circle id="pomoProgress" cx="100" cy="100" r="85" fill="none" stroke="var(--accent)" stroke-width="10"
+            stroke-dasharray="534" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 100 100)"/>
+        </svg>
+        <div class="pomo-time-wrap">
+          <div class="pomo-time" id="pomoTime">25:00</div>
+          <div class="pomo-label" id="pomoLabel">专注时间</div>
+        </div>
+      </div>
+      <div class="pomo-controls">
+        <button class="pomo-ctrl-btn" id="pomoReset"><i class="fas fa-redo"></i></button>
+        <button class="pomo-main-btn" id="pomoStart"><i class="fas fa-play"></i></button>
+        <button class="pomo-ctrl-btn" id="pomoSkip"><i class="fas fa-forward"></i></button>
+      </div>
+      <div class="pomo-count-row">🍅 今日番茄：<strong id="pomoCount">0</strong></div>
+      <div class="pomo-task-row">
+        <label>任务</label>
+        <select id="pomoTaskSel"><option value="">选择任务...</option></select>
+      </div>
+      <div class="pomo-settings-card">
+        <div class="pomo-set-row"><span>专注</span><input type="number" id="pwTime" value="25" min="1" max="99"><span>分钟</span></div>
+        <div class="pomo-set-row"><span>短休息</span><input type="number" id="psTime" value="5" min="1" max="30"><span>分钟</span></div>
+        <div class="pomo-set-row"><span>长休息</span><input type="number" id="plTime" value="15" min="1" max="60"><span>分钟</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Habits View -->
+  <div id="habitsView" style="display:none">
+    <div id="habitList"></div>
+    <div class="empty-state" id="habitEmpty" style="display:none">
+      <i class="fas fa-fire"></i><p>暂无习惯</p>
+    </div>
+  </div>
+</main>
+
+<!-- ===== FAB ===== -->
+<button class="fab" id="fab"><i class="fas fa-plus"></i></button>
+
+<!-- ===== BOTTOM NAV ===== -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-view="inbox">
+    <i class="fas fa-inbox"></i><span>收件箱</span>
+    <span class="nav-badge" id="nb-inbox"></span>
+  </button>
+  <button class="nav-btn" data-view="today">
+    <i class="fas fa-sun"></i><span>今天</span>
+    <span class="nav-badge" id="nb-today"></span>
+  </button>
+  <button class="nav-btn" data-view="upcoming">
+    <i class="fas fa-calendar-alt"></i><span>计划</span>
+  </button>
+  <button class="nav-btn" data-view="projects">
+    <i class="fas fa-folder"></i><span>项目</span>
+  </button>
+  <button class="nav-btn" data-view="more">
+    <i class="fas fa-th-large"></i><span>更多</span>
+  </button>
+</nav>
+
+<!-- ===== DRAWER (LEFT SLIDE) ===== -->
+<div class="drawer-overlay" id="drawerOverlay"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-header">
+    <div class="drawer-logo"><i class="fas fa-check-double"></i> SuperTodo</div>
+    <button class="hdr-btn" id="themeBtn"><i class="fas fa-moon"></i></button>
+  </div>
+  <div class="drawer-user">
+    <div class="avatar"><i class="fas fa-user"></i></div>
+    <div class="drawer-user-info">
+      <div class="drawer-username">我的任务</div>
+      <div class="drawer-sub" id="drawerStats">加载中...</div>
+    </div>
+  </div>
+  <nav class="drawer-nav">
+    <a class="drawer-item" data-view="all"><i class="fas fa-list-ul"></i> 所有任务</a>
+    <a class="drawer-item" data-view="completed"><i class="fas fa-check-circle"></i> 已完成</a>
+    <a class="drawer-item" data-view="trash"><i class="fas fa-trash"></i> 垃圾桶</a>
+    <div class="drawer-divider"></div>
+    <a class="drawer-item" data-view="calendar"><i class="fas fa-calendar"></i> 日历视图</a>
+    <a class="drawer-item" data-view="kanban"><i class="fas fa-columns"></i> 看板视图</a>
+    <a class="drawer-item" data-view="stats"><i class="fas fa-chart-bar"></i> 统计</a>
+    <a class="drawer-item" data-view="pomodoro"><i class="fas fa-clock"></i> 番茄钟</a>
+    <a class="drawer-item" data-view="habits"><i class="fas fa-fire"></i> 习惯追踪</a>
+    <div class="drawer-divider"></div>
+    <div class="drawer-section-title">项目</div>
+    <div id="drawerProjects"></div>
+    <button class="drawer-add-btn" id="drawerAddProject"><i class="fas fa-plus"></i> 新建项目</button>
+    <div class="drawer-divider"></div>
+    <div class="drawer-section-title">标签</div>
+    <div id="drawerLabels"></div>
+    <button class="drawer-add-btn" id="drawerAddLabel"><i class="fas fa-plus"></i> 新建标签</button>
+  </nav>
+</aside>
+
+<!-- ===== MORE MENU POPUP ===== -->
+<div class="popup-menu" id="moreMenu" style="display:none">
+  <div class="popup-item" data-action="sort-manual"><i class="fas fa-grip-lines"></i> 手动排序</div>
+  <div class="popup-item" data-action="sort-priority"><i class="fas fa-flag"></i> 按优先级</div>
+  <div class="popup-item" data-action="sort-date"><i class="fas fa-calendar"></i> 按日期</div>
+  <div class="popup-divider"></div>
+  <div class="popup-item" data-action="select-all"><i class="fas fa-check-double"></i> 全选</div>
+  <div class="popup-item" data-action="filter"><i class="fas fa-filter"></i> 筛选</div>
+</div>
+
+<!-- ===== PROJECTS BOTTOM SHEET ===== -->
+<div class="sheet-overlay" id="sheetOverlay"></div>
+
+<!-- QUICK ADD SHEET -->
+<div class="bottom-sheet" id="addSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <div class="add-input-row">
+      <button class="add-circle-btn" id="addCompleteBtn"></button>
+      <input type="text" id="addTitle" class="add-title-input" placeholder="添加任务..." autocomplete="off">
+    </div>
+    <div class="add-toolbar">
+      <button class="tool-btn" id="addDateBtn"><i class="fas fa-calendar"></i><span id="addDateLabel">日期</span></button>
+      <button class="tool-btn" id="addProjectBtn"><i class="fas fa-folder"></i><span id="addProjectLabel">项目</span></button>
+      <button class="tool-btn" id="addPriorityBtn"><i class="fas fa-flag"></i><span id="addPriorityLabel">优先级</span></button>
+      <button class="tool-btn" id="addLabelBtn"><i class="fas fa-tag"></i><span>标签</span></button>
+      <button class="add-submit-btn" id="addSubmitBtn"><i class="fas fa-arrow-up"></i></button>
+    </div>
+    <!-- Sub-pickers (toggled) -->
+    <div class="sub-picker" id="datePicker" style="display:none">
+      <div class="date-shortcuts">
+        <button class="date-chip" data-d="today"><i class="fas fa-sun"></i> 今天</button>
+        <button class="date-chip" data-d="tomorrow"><i class="fas fa-moon"></i> 明天</button>
+        <button class="date-chip" data-d="next-week"><i class="fas fa-calendar-week"></i> 下周</button>
+        <button class="date-chip" data-d="none"><i class="fas fa-times"></i> 无</button>
+      </div>
+      <input type="date" id="addDateInput" class="full-date-input">
+      <input type="time" id="addTimeInput" class="full-date-input">
+    </div>
+    <div class="sub-picker" id="projectPicker" style="display:none">
+      <div id="projectChips"></div>
+    </div>
+    <div class="sub-picker" id="priorityPicker" style="display:none">
+      <div class="priority-chips">
+        <button class="pchip p1" data-p="1"><i class="fas fa-flag"></i> P1 紧急</button>
+        <button class="pchip p2" data-p="2"><i class="fas fa-flag"></i> P2 高</button>
+        <button class="pchip p3" data-p="3"><i class="fas fa-flag"></i> P3 中</button>
+        <button class="pchip p4 active" data-p="4"><i class="fas fa-flag"></i> P4 低</button>
+      </div>
+    </div>
+    <div class="sub-picker" id="labelPicker" style="display:none">
+      <div id="labelChips"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TASK DETAIL SHEET -->
+<div class="bottom-sheet sheet-full" id="detailSheet">
+  <div class="sheet-handle" id="detailHandle"></div>
+  <div class="detail-hdr">
+    <button class="hdr-btn" id="closeDetailBtn"><i class="fas fa-chevron-down"></i></button>
+    <span class="detail-hdr-title">任务详情</span>
+    <button class="hdr-btn detail-more" id="detailMoreBtn"><i class="fas fa-ellipsis-h"></i></button>
+  </div>
+  <div class="detail-scroll">
+    <div class="detail-title-row">
+      <button class="det-circle" id="detCircle"></button>
+      <input type="text" id="detTitle" class="det-title-input" placeholder="任务名称">
+    </div>
+
+    <div class="det-field">
+      <i class="fas fa-align-left"></i>
+      <textarea id="detNotes" placeholder="添加备注..." rows="3"></textarea>
+    </div>
+
+    <div class="det-chips-row">
+      <button class="det-chip" id="detDateChip"><i class="fas fa-calendar"></i><span id="detDateLabel">设置日期</span></button>
+      <button class="det-chip" id="detTimeChip"><i class="fas fa-clock"></i><span id="detTimeLabel">时间</span></button>
+    </div>
+
+    <div class="det-field">
+      <i class="fas fa-redo"></i>
+      <select id="detRecur" class="det-select">
+        <option value="">不重复</option>
+        <option value="daily">每天</option>
+        <option value="weekdays">工作日</option>
+        <option value="weekly">每周</option>
+        <option value="monthly">每月</option>
+        <option value="yearly">每年</option>
+      </select>
+    </div>
+
+    <div class="det-field">
+      <i class="fas fa-flag"></i>
+      <div class="det-prio-row" id="detPrio">
+        <button class="dprio p1" data-p="1">P1</button>
+        <button class="dprio p2" data-p="2">P2</button>
+        <button class="dprio p3" data-p="3">P3</button>
+        <button class="dprio p4" data-p="4">P4</button>
+      </div>
+    </div>
+
+    <div class="det-field">
+      <i class="fas fa-folder"></i>
+      <select id="detProject" class="det-select">
+        <option value="">收件箱</option>
+      </select>
+    </div>
+
+    <div class="det-field">
+      <i class="fas fa-tag"></i>
+      <div class="det-label-chips" id="detLabels"></div>
+    </div>
+
+    <div class="det-field">
+      <i class="fas fa-user"></i>
+      <input type="text" id="detAssignee" class="det-input" placeholder="指派给...">
+    </div>
+
+    <!-- Subtasks -->
+    <div class="det-subtasks">
+      <div class="subtask-title-row">
+        <i class="fas fa-sitemap"></i>
+        <span>子任务</span>
+        <button class="add-subtask-btn" id="addSubBtn"><i class="fas fa-plus"></i></button>
+      </div>
+      <div id="detSubtasks"></div>
+    </div>
+
+    <!-- Attachments -->
+    <div class="det-field">
+      <i class="fas fa-paperclip"></i>
+      <div>
+        <input type="file" id="detFile" multiple style="display:none" onchange="handleAttachment()">
+        <button class="det-attach-btn" onclick="document.getElementById('detFile').click()">添加附件</button>
+        <div id="detAttachList"></div>
+      </div>
+    </div>
+
+    <!-- Activity -->
+    <div class="det-activity">
+      <div class="activity-title"><i class="fas fa-history"></i> 活动记录</div>
+      <div id="detActivity"></div>
+    </div>
+
+    <!-- Hidden date/time inputs -->
+    <input type="date" id="detDateInput" style="display:none">
+    <input type="time" id="detTimeInput" style="display:none">
+  </div>
+  <div class="detail-footer-bar">
+    <button class="det-del-btn" id="detDeleteBtn"><i class="fas fa-trash"></i> 删除</button>
+    <button class="det-dup-btn" id="detDupBtn"><i class="fas fa-copy"></i> 复制</button>
+    <span class="det-created" id="detCreated"></span>
+  </div>
+</div>
+
+<!-- PROJECTS SHEET -->
+<div class="bottom-sheet" id="projectsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <div class="sheet-title">项目</div>
+    <div id="sheetProjectList"></div>
+    <button class="sheet-add-btn" id="sheetAddProject"><i class="fas fa-plus"></i> 新建项目</button>
+  </div>
+</div>
+
+<!-- NEW PROJECT SHEET -->
+<div class="bottom-sheet" id="newProjectSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <div class="sheet-title" id="newProjectTitle">新建项目</div>
+    <input type="text" id="newProjectName" class="sheet-input" placeholder="项目名称">
+    <div class="color-row" id="projectColorRow"></div>
+    <button class="sheet-confirm-btn" id="confirmProjectBtn">创建</button>
+  </div>
+</div>
+
+<!-- NEW LABEL SHEET -->
+<div class="bottom-sheet" id="newLabelSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <div class="sheet-title" id="newLabelTitle">新建标签</div>
+    <input type="text" id="newLabelName" class="sheet-input" placeholder="标签名称">
+    <div class="color-row" id="labelColorRow"></div>
+    <button class="sheet-confirm-btn" id="confirmLabelBtn">创建</button>
+  </div>
+</div>
+
+<!-- NEW HABIT SHEET -->
+<div class="bottom-sheet" id="newHabitSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <div class="sheet-title">新建习惯</div>
+    <input type="text" id="newHabitName" class="sheet-input" placeholder="习惯名称">
+    <div class="sheet-field-row">
+      <label>频率</label>
+      <select id="newHabitFreq" class="sheet-select">
+        <option value="daily">每天</option>
+        <option value="weekdays">工作日</option>
+        <option value="weekly">每周</option>
+      </select>
+    </div>
+    <div class="color-row" id="habitColorRow"></div>
+    <button class="sheet-confirm-btn" id="confirmHabitBtn">创建</button>
+  </div>
+</div>
+
+<!-- FILTER SHEET -->
+<div class="bottom-sheet" id="filterSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <div class="sheet-title">筛选</div>
+    <div class="filter-section">
+      <div class="filter-label">优先级</div>
+      <div class="filter-chips">
+        <label class="fchip"><input type="checkbox" value="1"> <span class="fp fp1">P1 紧急</span></label>
+        <label class="fchip"><input type="checkbox" value="2"> <span class="fp fp2">P2 高</span></label>
+        <label class="fchip"><input type="checkbox" value="3"> <span class="fp fp3">P3 中</span></label>
+        <label class="fchip"><input type="checkbox" value="4"> <span class="fp fp4">P4 低</span></label>
+      </div>
+    </div>
+    <div class="filter-section">
+      <div class="filter-label">截止日期</div>
+      <div class="filter-chips">
+        <button class="fdate-chip" data-d="">全部</button>
+        <button class="fdate-chip" data-d="overdue">逾期</button>
+        <button class="fdate-chip" data-d="today">今天</button>
+        <button class="fdate-chip" data-d="week">本周</button>
+        <button class="fdate-chip" data-d="nodate">无日期</button>
+      </div>
+    </div>
+    <button class="sheet-confirm-btn" id="applyFilterBtn">应用</button>
+    <button class="sheet-clear-btn" id="clearFilterBtn">清除筛选</button>
+  </div>
+</div>
+
+<!-- CONTEXT SHEET (long press) -->
+<div class="bottom-sheet" id="contextSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body" id="contextSheetBody"></div>
+</div>
+
+<!-- TOAST -->
+<div class="m-toast" id="mToast"></div>
+
+<script src="mobile-app.js"></script>
+</body>
+</html>
